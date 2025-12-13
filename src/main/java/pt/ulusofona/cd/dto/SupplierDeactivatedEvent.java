@@ -1,4 +1,4 @@
-package pt.ulusofona.cd.store.dto;
+package pt.ulusofona.cd.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

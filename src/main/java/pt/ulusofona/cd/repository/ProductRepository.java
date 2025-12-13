@@ -1,4 +1,4 @@
-package pt.ulusofona.cd.store.repository;
+package pt.ulusofona.cd.repository;
 
 
 import feign.Param;

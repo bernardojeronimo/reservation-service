@@ -1,4 +1,4 @@
-package pt.ulusofona.cd.store.service;
+package pt.ulusofona.cd.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

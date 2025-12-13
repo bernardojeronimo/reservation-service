@@ -1,11 +1,11 @@
-package pt.ulusofona.cd.store.controller;
+package pt.ulusofona.cd.controller;
 
 import lombok.RequiredArgsConstructor;
-import pt.ulusofona.cd.store.dto.ProductRequest;
-import pt.ulusofona.cd.store.dto.ProductResponse;
+import pt.ulusofona.cd.dto.ProductRequest;
+import pt.ulusofona.cd.dto.ProductResponse;
 import pt.ulusofona.cd.store.model.Product;
-import pt.ulusofona.cd.store.mapper.ProductMapper;
-import pt.ulusofona.cd.store.service.ProductService;
+import pt.ulusofona.cd.mapper.ProductMapper;
+import pt.ulusofona.cd.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;

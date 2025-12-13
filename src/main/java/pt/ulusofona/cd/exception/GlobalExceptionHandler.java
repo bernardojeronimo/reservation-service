@@ -1,4 +1,4 @@
-package pt.ulusofona.cd.store.exception;
+package pt.ulusofona.cd.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

@@ -1,8 +1,8 @@
-package pt.ulusofona.cd.store.mapper;
+package pt.ulusofona.cd.mapper;
 
 import pt.ulusofona.cd.store.model.Product;
-import pt.ulusofona.cd.store.dto.ProductRequest;
-import pt.ulusofona.cd.store.dto.ProductResponse;
+import pt.ulusofona.cd.dto.ProductRequest;
+import pt.ulusofona.cd.dto.ProductResponse;
 
 public class ProductMapper {
 

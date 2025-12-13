@@ -1,15 +1,15 @@
-package pt.ulusofona.cd.store.service;
+package pt.ulusofona.cd.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ulusofona.cd.store.client.SupplierClient;
-import pt.ulusofona.cd.store.dto.ProductRequest;
-import pt.ulusofona.cd.store.dto.SupplierDto;
-import pt.ulusofona.cd.store.exception.ProductNotFoundException;
-import pt.ulusofona.cd.store.mapper.ProductMapper;
+import pt.ulusofona.cd.client.SupplierClient;
+import pt.ulusofona.cd.dto.ProductRequest;
+import pt.ulusofona.cd.dto.SupplierDto;
+import pt.ulusofona.cd.exception.ProductNotFoundException;
+import pt.ulusofona.cd.mapper.ProductMapper;
 import pt.ulusofona.cd.store.model.Product;
-import pt.ulusofona.cd.store.repository.ProductRepository;
+import pt.ulusofona.cd.repository.ProductRepository;
 
 import java.util.List;
 import java.util.UUID;

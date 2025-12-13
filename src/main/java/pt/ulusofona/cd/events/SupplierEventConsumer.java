@@ -1,10 +1,10 @@
-package pt.ulusofona.cd.store.events;
+package pt.ulusofona.cd.events;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
-import pt.ulusofona.cd.store.dto.SupplierDeactivatedEvent;
-import pt.ulusofona.cd.store.service.ProductService;
+import pt.ulusofona.cd.dto.SupplierDeactivatedEvent;
+import pt.ulusofona.cd.service.ProductService;
 
 @Component
 @RequiredArgsConstructor
