@@ -14,12 +14,12 @@
     </parent>
 
     <groupId>pt.ulusofona.cd</groupId>
-    <artifactId>product-service</artifactId>
+    <artifactId>reservation-service</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>Product Service</name>
-    <description>Product management microservice</description>
+    <name>Reservation Service</name>
+    <description>Reservation management microservice</description>
 
     <properties>
         <java.version>24</java.version>
