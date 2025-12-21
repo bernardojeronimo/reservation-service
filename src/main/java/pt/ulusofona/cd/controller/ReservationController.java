@@ -1,4 +1,61 @@
 package pt.ulusofona.cd.controller;
 
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import pt.ulusofona.cd.dto.reservation.ReservationRequest;
+import pt.ulusofona.cd.dto.reservation.ReservationResponse;
+import pt.ulusofona.cd.service.ReservationService;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/reservations")
+@RequiredArgsConstructor
 public class ReservationController {
+
+    private final ReservationService reservationService;
+
+    @PostMapping
+    public ResponseEntity<ReservationResponse> create(@Valid @RequestBody ReservationRequest request) {
+        ReservationResponse created = reservationService.createReservation(request);
+        return ResponseEntity.created(URI.create("/api/v1/reservations/" + created.getId())).body(created);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ReservationResponse> getById(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.getReservationById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ReservationResponse>> list(@RequestParam(required = false) UUID restaurantId) {
+        return ResponseEntity.ok(reservationService.getAllReservations(restaurantId));
+    }
+
+    @PostMapping("/{id}/confirm")
+    public ResponseEntity<ReservationResponse> confirm(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.confirmReservation(id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ReservationResponse> cancel(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.cancelReservation(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ReservationResponse> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReservationRequest request
+    ) {
+        return ResponseEntity.ok(reservationService.updateReservation(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        reservationService.deleteReservation(id);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import pt.ulusofona.cd.dto.comms.AvailabilitySlotResponse;
 import java.util.UUID;
 
-@FeignClient(name = "restaurant-service", url = "${restaurant.service.url}")
+@FeignClient(name = "restaurant-availability-client", url = "https://restaurant-service:8080")
 public interface RestaurantAvailabilityClient {
 
     @GetMapping("/api/v1/availability/{id}")
