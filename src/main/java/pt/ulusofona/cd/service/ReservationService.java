@@ -4,12 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ulusofona.cd.client.RestaurantAvailabilityClient;
-import pt.ulusofona.cd.client.RestaurantCapacityClient;
 import pt.ulusofona.cd.dto.comms.AvailabilitySlotResponse;
-import pt.ulusofona.cd.dto.comms.ReleaseSeatsRequest;
 import pt.ulusofona.cd.dto.reservation.ReservationRequest;
 import pt.ulusofona.cd.dto.reservation.ReservationResponse;
 import pt.ulusofona.cd.exception.NotFoundException;
+import pt.ulusofona.cd.mapper.ReservationMapper;
 import pt.ulusofona.cd.model.Reservation;
 import pt.ulusofona.cd.model.ReservationStatus;
 import pt.ulusofona.cd.repository.ReservationRepository;
@@ -22,8 +21,11 @@ import java.util.UUID;
 public class ReservationService {
 
     private final ReservationRepository reservationRepository;
+
     private final RestaurantAvailabilityClient restaurantAvailabilityClient;
-    private final RestaurantCapacityClient restaurantCapacityClient;
+
+    // kafka
+    private final ReservationEventProducer reservationEventProducer;
 
     @Transactional
     public ReservationResponse createReservation(ReservationRequest request) {
@@ -35,6 +37,10 @@ public class ReservationService {
             throw new NotFoundException("Availability slot not found with id: " + request.getAvailabilitySlotId());
         }
 
+        if (slot == null) {
+            throw new NotFoundException("Availability slot not found with id: " + request.getAvailabilitySlotId());
+        }
+
         if (!slot.getRestaurantId().equals(request.getRestaurantId())) {
             throw new IllegalArgumentException("Availability slot does not belong to restaurant: " + request.getRestaurantId());
         }
@@ -43,45 +49,25 @@ public class ReservationService {
             throw new IllegalArgumentException("Not enough seats available");
         }
 
-        Reservation reservation = new Reservation();
-        reservation.setRestaurantId(request.getRestaurantId());
-        reservation.setAvailabilitySlotId(request.getAvailabilitySlotId());
-        reservation.setCustomerName(request.getCustomerName());
-        reservation.setCustomerEmail(request.getCustomerEmail());
-        reservation.setSeatsReserved(request.getSeatsReserved());
-        reservation.setStatus(ReservationStatus.PENDING);
-
+        Reservation reservation = ReservationMapper.toEntity(request);
         Reservation saved = reservationRepository.save(reservation);
 
-        ReservationResponse response = new ReservationResponse();
-        response.setId(saved.getId());
-        response.setRestaurantId(saved.getRestaurantId());
-        response.setAvailabilitySlotId(saved.getAvailabilitySlotId());
-        response.setCustomerName(saved.getCustomerName());
-        response.setCustomerEmail(saved.getCustomerEmail());
-        response.setSeatsReserved(saved.getSeatsReserved());
-        response.setStatus(saved.getStatus());
-        response.setCreatedAt(saved.getCreatedAt());
-        response.setUpdatedAt(saved.getUpdatedAt());
-        return response;
+        reservationEventProducer.sendReservationCreated(new ReservationCreatedEvent(
+                saved.getId(),
+                saved.getRestaurantId(),
+                saved.getAvailabilitySlotId(),
+                saved.getSeatsReserved(),
+                saved.getCustomerName(),
+                saved.getCustomerEmail()
+        ));
+
+        return ReservationMapper.toResponse(saved);
     }
 
     public ReservationResponse getReservationById(UUID id) {
-
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Reservation not found with id: " + id));
-
-        ReservationResponse response = new ReservationResponse();
-        response.setId(reservation.getId());
-        response.setRestaurantId(reservation.getRestaurantId());
-        response.setAvailabilitySlotId(reservation.getAvailabilitySlotId());
-        response.setCustomerName(reservation.getCustomerName());
-        response.setCustomerEmail(reservation.getCustomerEmail());
-        response.setSeatsReserved(reservation.getSeatsReserved());
-        response.setStatus(reservation.getStatus());
-        response.setCreatedAt(reservation.getCreatedAt());
-        response.setUpdatedAt(reservation.getUpdatedAt());
-        return response;
+        return ReservationMapper.toResponse(reservation);
     }
 
     public List<ReservationResponse> getAllReservations(UUID restaurantId) {
@@ -90,19 +76,9 @@ public class ReservationService {
                 ? reservationRepository.findAll()
                 : reservationRepository.findByRestaurantId(restaurantId);
 
-        return reservations.stream().map(reservation -> {
-            ReservationResponse response = new ReservationResponse();
-            response.setId(reservation.getId());
-            response.setRestaurantId(reservation.getRestaurantId());
-            response.setAvailabilitySlotId(reservation.getAvailabilitySlotId());
-            response.setCustomerName(reservation.getCustomerName());
-            response.setCustomerEmail(reservation.getCustomerEmail());
-            response.setSeatsReserved(reservation.getSeatsReserved());
-            response.setStatus(reservation.getStatus());
-            response.setCreatedAt(reservation.getCreatedAt());
-            response.setUpdatedAt(reservation.getUpdatedAt());
-            return response;
-        }).toList();
+        return reservations.stream()
+                .map(ReservationMapper::toResponse)
+                .toList();
     }
 
     @Transactional
@@ -115,21 +91,6 @@ public class ReservationService {
             throw new IllegalArgumentException("Only PENDING reservations can be updated");
         }
 
-        AvailabilitySlotResponse slot;
-        try {
-            slot = restaurantAvailabilityClient.getById(request.getAvailabilitySlotId());
-        } catch (Exception e) {
-            throw new NotFoundException("Availability slot not found with id: " + request.getAvailabilitySlotId());
-        }
-
-        if (!slot.getRestaurantId().equals(request.getRestaurantId())) {
-            throw new IllegalArgumentException("Availability slot does not belong to restaurant");
-        }
-
-        if (slot.getSeatsAvailable() < request.getSeatsReserved()) {
-            throw new IllegalArgumentException("Not enough seats available");
-        }
-
         reservation.setRestaurantId(request.getRestaurantId());
         reservation.setAvailabilitySlotId(request.getAvailabilitySlotId());
         reservation.setCustomerName(request.getCustomerName());
@@ -137,18 +98,7 @@ public class ReservationService {
         reservation.setSeatsReserved(request.getSeatsReserved());
 
         Reservation saved = reservationRepository.save(reservation);
-
-        ReservationResponse response = new ReservationResponse();
-        response.setId(saved.getId());
-        response.setRestaurantId(saved.getRestaurantId());
-        response.setAvailabilitySlotId(saved.getAvailabilitySlotId());
-        response.setCustomerName(saved.getCustomerName());
-        response.setCustomerEmail(saved.getCustomerEmail());
-        response.setSeatsReserved(saved.getSeatsReserved());
-        response.setStatus(saved.getStatus());
-        response.setCreatedAt(saved.getCreatedAt());
-        response.setUpdatedAt(saved.getUpdatedAt());
-        return response;
+        return ReservationMapper.toResponse(saved);
     }
 
     @Transactional
@@ -174,31 +124,17 @@ public class ReservationService {
             throw new IllegalArgumentException("Only PENDING reservations can be confirmed");
         }
 
-        AvailabilitySlotResponse slot;
-        try {
-            slot = restaurantAvailabilityClient.getById(reservation.getAvailabilitySlotId());
-        } catch (Exception e) {
-            throw new NotFoundException("Availability slot not found");
-        }
-
-        if (slot.getSeatsAvailable() < reservation.getSeatsReserved()) {
-            throw new IllegalArgumentException("Not enough seats available");
-        }
-
         reservation.setStatus(ReservationStatus.CONFIRMED);
         Reservation saved = reservationRepository.save(reservation);
 
-        ReservationResponse response = new ReservationResponse();
-        response.setId(saved.getId());
-        response.setRestaurantId(saved.getRestaurantId());
-        response.setAvailabilitySlotId(saved.getAvailabilitySlotId());
-        response.setCustomerName(saved.getCustomerName());
-        response.setCustomerEmail(saved.getCustomerEmail());
-        response.setSeatsReserved(saved.getSeatsReserved());
-        response.setStatus(saved.getStatus());
-        response.setCreatedAt(saved.getCreatedAt());
-        response.setUpdatedAt(saved.getUpdatedAt());
-        return response;
+        reservationEventProducer.sendReservationConfirmed(new ReservationConfirmedEvent(
+                saved.getId(),
+                saved.getRestaurantId(),
+                saved.getAvailabilitySlotId(),
+                saved.getSeatsReserved()
+        ));
+
+        return ReservationMapper.toResponse(saved);
     }
 
     @Transactional
@@ -211,25 +147,16 @@ public class ReservationService {
             throw new IllegalArgumentException("Reservation already cancelled");
         }
 
-        if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
-            ReleaseSeatsRequest req = new ReleaseSeatsRequest();
-            req.setSeatsToRelease(reservation.getSeatsReserved());
-            restaurantCapacityClient.releaseSeats(reservation.getAvailabilitySlotId(), req);
-        }
-
         reservation.setStatus(ReservationStatus.CANCELLED);
         Reservation saved = reservationRepository.save(reservation);
 
-        ReservationResponse response = new ReservationResponse();
-        response.setId(saved.getId());
-        response.setRestaurantId(saved.getRestaurantId());
-        response.setAvailabilitySlotId(saved.getAvailabilitySlotId());
-        response.setCustomerName(saved.getCustomerName());
-        response.setCustomerEmail(saved.getCustomerEmail());
-        response.setSeatsReserved(saved.getSeatsReserved());
-        response.setStatus(saved.getStatus());
-        response.setCreatedAt(saved.getCreatedAt());
-        response.setUpdatedAt(saved.getUpdatedAt());
-        return response;
+        reservationEventProducer.sendReservationCancelled(new ReservationCancelledEvent(
+                saved.getId(),
+                saved.getRestaurantId(),
+                saved.getAvailabilitySlotId(),
+                saved.getSeatsReserved()
+        ));
+
+        return ReservationMapper.toResponse(saved);
     }
 }
