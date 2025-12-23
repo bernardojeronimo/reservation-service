@@ -2,6 +2,7 @@ package pt.ulusofona.cd.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pt.ulusofona.cd.dto.reservation.ReservationRequest;
@@ -13,39 +14,47 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/reservations")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class ReservationController {
 
     private final ReservationService reservationService;
 
-    @PostMapping
-    public ResponseEntity<ReservationResponse> create(@Valid @RequestBody ReservationRequest request) {
+    @PostMapping("/reservations")
+    public ResponseEntity<ReservationResponse> create(
+            @Valid @RequestBody ReservationRequest request
+    ) {
         ReservationResponse created = reservationService.createReservation(request);
-        return ResponseEntity.created(URI.create("/api/v1/reservations/" + created.getId())).body(created);
+        return ResponseEntity
+                .created(URI.create("/api/v1/reservations/" + created.getId()))
+                .body(created);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/reservations/{id}")
     public ResponseEntity<ReservationResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.getReservationById(id));
     }
 
-    @GetMapping
-    public ResponseEntity<List<ReservationResponse>> list(@RequestParam(required = false) UUID restaurantId) {
-        return ResponseEntity.ok(reservationService.getAllReservations(restaurantId));
+    @GetMapping("/restaurants/{restaurantId}/reservations")
+    public ResponseEntity<List<ReservationResponse>> listByRestaurant(
+            @PathVariable UUID restaurantId
+    ) {
+        return ResponseEntity.ok(
+                reservationService.getAllReservations(restaurantId)
+        );
     }
 
-    @PostMapping("/{id}/confirm")
+    @PostMapping("/reservations/{id}/confirm")
     public ResponseEntity<ReservationResponse> confirm(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.confirmReservation(id));
     }
 
-    @PostMapping("/{id}/cancel")
+    @PostMapping("/reservations/{id}/cancel")
     public ResponseEntity<ReservationResponse> cancel(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.cancelReservation(id));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/reservations/{id}")
     public ResponseEntity<ReservationResponse> update(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationRequest request
@@ -53,7 +62,7 @@ public class ReservationController {
         return ResponseEntity.ok(reservationService.updateReservation(id, request));
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/reservations/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         reservationService.deleteReservation(id);
         return ResponseEntity.noContent().build();
