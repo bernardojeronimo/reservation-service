@@ -80,10 +80,10 @@ public class ReservationEventProducer {
         ReservationEventPayload payload = new ReservationEventPayload(
                 reservation.getId(),
                 reservation.getRestaurantId(),
+                reservation.getAvailabilitySlotId(),
                 reservation.getCustomerName(),
                 reservation.getCustomerEmail(),
-                reservation.getPartySize(),
-                reservation.getScheduledAt()
+                reservation.getSeatsReserved()
         );
 
         MessageEnvelope<ReservationEventPayload> event =
