@@ -1,4 +1,4 @@
-package pt.ulusofona.cd.restaurant.util;
+package pt.ulusofona.cd.util;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import pt.ulusofona.cd.restaurant.dto.MessageEnvelope;
+import pt.ulusofona.cd.dto.comms.MessageEnvelope;
 
 /**
  * Generic utility to convert between MessageEnvelope representations.
@@ -41,8 +41,9 @@ public class MessageEnvelopeConverter {
             // Create a new envelope with the typed payload
             return new MessageEnvelope<>(
                     rawEnvelope.getMessageId(),
-                    rawEnvelope.getType(),
-                    rawEnvelope.getTimestamp(),
+                    rawEnvelope.getEventType(),
+                    rawEnvelope.getStatus(),
+                    rawEnvelope.getOccurredAt(),
                     rawEnvelope.getCorrelationId(),
                     rawEnvelope.getCausationId(),
                     typedPayload
@@ -77,8 +78,9 @@ public class MessageEnvelopeConverter {
 
         return new MessageEnvelope<>(
                 envelope.getMessageId(),
-                envelope.getType(),
-                envelope.getTimestamp(),
+                envelope.getEventType(),
+                envelope.getStatus(),
+                envelope.getOccurredAt(),
                 envelope.getCorrelationId(),
                 envelope.getCausationId(),
                 typedPayload

@@ -12,9 +12,11 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MessageEnvelope<T> {
+
     private UUID messageId;
-    private String type;
-    private Instant timestamp;
+    private String eventType;
+    private String status;
+    private Instant occurredAt;
     private String correlationId;
     private String causationId;
     private T payload;
