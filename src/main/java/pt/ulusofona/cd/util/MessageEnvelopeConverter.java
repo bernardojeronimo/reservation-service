@@ -10,8 +10,7 @@ import pt.ulusofona.cd.dto.comms.MessageEnvelope;
 
 /**
  * Generic utility to convert between MessageEnvelope representations.
- * Handles conversion from raw JSON strings to typed MessageEnvelope objects
- * and between different payload types within MessageEnvelope.
+ * Used by Kafka producers and consumers.
  */
 @Slf4j
 @Component
@@ -23,22 +22,18 @@ public class MessageEnvelopeConverter {
     /**
      * Converts a raw JSON string to a strongly-typed MessageEnvelope.
      *
-     * @param json The JSON string to convert
-     * @param payloadType The target payload type class
-     * @param <T> The payload type
-     * @return A MessageEnvelope with the specified payload type
-     * @throws IllegalArgumentException if JSON parsing fails
+     * @param json        Raw JSON from Kafka
+     * @param payloadType Target payload class
      */
     public <T> MessageEnvelope<T> convertFromJson(String json, Class<T> payloadType) {
         try {
-            // First, deserialize to a raw MessageEnvelope with Object payload
             TypeReference<MessageEnvelope<Object>> typeRef = new TypeReference<>() {};
-            MessageEnvelope<Object> rawEnvelope = objectMapper.readValue(json, typeRef);
+            MessageEnvelope<Object> rawEnvelope =
+                    objectMapper.readValue(json, typeRef);
 
-            // Then convert the payload to the target type
-            T typedPayload = objectMapper.convertValue(rawEnvelope.getPayload(), payloadType);
+            T typedPayload =
+                    objectMapper.convertValue(rawEnvelope.getPayload(), payloadType);
 
-            // Create a new envelope with the typed payload
             return new MessageEnvelope<>(
                     rawEnvelope.getMessageId(),
                     rawEnvelope.getEventType(),
@@ -58,23 +53,25 @@ public class MessageEnvelopeConverter {
         }
     }
 
-    /**
-     * Converts the payload in a MessageEnvelope to the specified type.
-     * If the payload is already the correct type, it returns it as-is.
-     * If it's a Map (like LinkedHashMap), it converts it to the target type.
-     *
-     * @param envelope The message envelope with potentially unconverted payload
-     * @param payloadType The target class type for the payload
-     * @param <T> The payload type
-     * @return A new MessageEnvelope with properly typed payload
-     */
-    public <T> MessageEnvelope<T> convertPayload(MessageEnvelope<?> envelope, Class<T> payloadType) {
-        if (envelope == null) {
-            return null;
+    public String convertToJson(Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (JsonProcessingException e) {
+            log.error("Failed to serialize object to JSON: {}", obj, e);
+            throw new IllegalArgumentException("Error serializing message to JSON", e);
         }
+    }
 
-        Object rawPayload = envelope.getPayload();
-        T typedPayload = convertRawPayload(rawPayload, payloadType);
+    /**
+     * Converts the payload inside a MessageEnvelope to a specific type.
+     */
+    public <T> MessageEnvelope<T> convertPayload(
+            MessageEnvelope<?> envelope,
+            Class<T> payloadType
+    ) {
+        if (envelope == null) return null;
+
+        T typedPayload = convertRawPayload(envelope.getPayload(), payloadType);
 
         return new MessageEnvelope<>(
                 envelope.getMessageId(),
@@ -88,31 +85,26 @@ public class MessageEnvelopeConverter {
     }
 
     /**
-     * Extracts and converts just the payload from a MessageEnvelope.
-     *
-     * @param envelope The message envelope
-     * @param payloadType The target class type for the payload
-     * @param <T> The payload type
-     * @return The properly typed payload, or null if the envelope is null
+     * Extracts only the payload from a MessageEnvelope and converts it.
      */
-    public <T> T extractPayload(MessageEnvelope<?> envelope, Class<T> payloadType) {
-        if (envelope == null) {
-            return null;
-        }
+    public <T> T extractPayload(
+            MessageEnvelope<?> envelope,
+            Class<T> payloadType
+    ) {
+        if (envelope == null) return null;
         return convertRawPayload(envelope.getPayload(), payloadType);
     }
 
     /**
-     * Converts a raw payload object to the specified type.
-     * Handles null values and already-correct types.
+     * Internal helper to convert raw payload objects.
      */
     private <T> T convertRawPayload(Object rawPayload, Class<T> targetType) {
         if (rawPayload == null) {
             return null;
-        } else if (targetType.isInstance(rawPayload)) {
-            return targetType.cast(rawPayload);
-        } else {
-            return objectMapper.convertValue(rawPayload, targetType);
         }
+        if (targetType.isInstance(rawPayload)) {
+            return targetType.cast(rawPayload);
+        }
+        return objectMapper.convertValue(rawPayload, targetType);
     }
 }
