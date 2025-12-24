@@ -9,6 +9,9 @@ import pt.ulusofona.cd.dto.comms.AvailabilitySlotResponse;
 import pt.ulusofona.cd.dto.comms.ReleaseSeatsRequest;
 import pt.ulusofona.cd.dto.reservation.ReservationRequest;
 import pt.ulusofona.cd.dto.reservation.ReservationResponse;
+import pt.ulusofona.cd.events.ReservationCancelledEventProducer;
+import pt.ulusofona.cd.events.ReservationConfirmedEventProducer;
+import pt.ulusofona.cd.events.ReservationCreatedEventProducer;
 import pt.ulusofona.cd.exception.ConflictException;
 import pt.ulusofona.cd.exception.NotFoundException;
 import pt.ulusofona.cd.mapper.ReservationMapper;
@@ -28,8 +31,10 @@ public class ReservationService {
     private final RestaurantAvailabilityClient restaurantAvailabilityClient;
     private final RestaurantCapacityClient restaurantCapacityClient;
 
-    // kafka
-    private final ReservationEventProducer reservationEventProducer;
+    // kafka 3 producers
+    private final ReservationCreatedEventProducer reservationCreatedEventProducer;
+    private final ReservationConfirmedEventProducer reservationConfirmedEventProducer;
+    private final ReservationCancelledEventProducer reservationCancelledEventProducer;
 
     @Transactional
     public ReservationResponse createReservation(ReservationRequest request) {
@@ -51,14 +56,11 @@ public class ReservationService {
 
         Reservation saved = reservationRepository.save(reservation);
 
-        reservationEventProducer.sendReservationCreated(new ReservationCreatedEvent(
-                saved.getId(),
-                saved.getRestaurantId(),
-                saved.getAvailabilitySlotId(),
-                saved.getSeatsReserved(),
-                saved.getCustomerName(),
-                saved.getCustomerEmail()
-        ));
+        // reservation.created
+        reservationCreatedEventProducer.sendReservationCreatedEvent(
+                saved,
+                saved.getId().toString() // correlation id
+        );
 
         return ReservationMapper.toResponse(saved);
     }
@@ -71,9 +73,13 @@ public class ReservationService {
 
     public List<ReservationResponse> getAllReservations(UUID restaurantId) {
 
-        List<Reservation> reservations = (restaurantId == null)
-                ? reservationRepository.findAll()
-                : reservationRepository.findByRestaurantId(restaurantId);
+        List<Reservation> reservations;
+
+        if (restaurantId == null) {
+            reservations = reservationRepository.findAll();
+        } else {
+            reservations = reservationRepository.findByRestaurantId(restaurantId);
+        }
 
         return reservations.stream()
                 .map(ReservationMapper::toResponse)
@@ -148,12 +154,12 @@ public class ReservationService {
         reservation.setStatus(ReservationStatus.CONFIRMED);
         Reservation saved = reservationRepository.save(reservation);
 
-        reservationEventProducer.sendReservationConfirmed(new ReservationConfirmedEvent(
-                saved.getId(),
-                saved.getRestaurantId(),
-                saved.getAvailabilitySlotId(),
-                saved.getSeatsReserved()
-        ));
+        //  reservation.confirmed
+        reservationConfirmedEventProducer.sendReservationConfirmedEvent(
+                saved,
+                saved.getId().toString(), // correlation id
+                id.toString() // causation id
+        );
 
         return ReservationMapper.toResponse(saved);
     }
@@ -187,12 +193,12 @@ public class ReservationService {
         reservation.setStatus(ReservationStatus.CANCELLED);
         Reservation saved = reservationRepository.save(reservation);
 
-        reservationEventProducer.sendReservationCancelled(new ReservationCancelledEvent(
-                saved.getId(),
-                saved.getRestaurantId(),
-                saved.getAvailabilitySlotId(),
-                saved.getSeatsReserved()
-        ));
+        // reservation.cancelled
+        reservationCancelledEventProducer.sendReservationCancelledEvent(
+                saved,
+                saved.getId().toString(), // correlation id
+                id.toString() // causation id
+        );
 
         return ReservationMapper.toResponse(saved);
     }
