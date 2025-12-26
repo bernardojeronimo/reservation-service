@@ -8,10 +8,11 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "reservations")
+@Table(name = "reservation")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -49,6 +50,10 @@ public class Reservation {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private ReservationStatus status;
+
+    @NotNull(message = "scheduledAt is required")
+    @Column(name = "scheduled_at", nullable = false)
+    private LocalDateTime scheduledAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

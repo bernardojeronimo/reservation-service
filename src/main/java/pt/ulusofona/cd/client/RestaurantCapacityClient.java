@@ -8,12 +8,12 @@ import pt.ulusofona.cd.dto.comms.ReleaseSeatsRequest;
 
 import java.util.UUID;
 
-@FeignClient(name = "restaurant-capacity-client", url = "https://restaurant-service:8080")
+@FeignClient(name = "restaurant-capacity-client", url = "http://restaurant-service:8080")
 public interface RestaurantCapacityClient {
 
-    @PostMapping("/api/v1/availability/{id}/availability/release")
+    @PostMapping("/api/v1/restaurant/{id}/availability/release")
     void releaseSeats(
-            @PathVariable("id") UUID availabilitySlotId,
+            @PathVariable String id,
             @RequestBody ReleaseSeatsRequest request
     );
 }

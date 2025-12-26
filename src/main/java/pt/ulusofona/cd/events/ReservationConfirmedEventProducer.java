@@ -16,8 +16,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReservationConfirmedEventProducer {
 
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final MessageEnvelopeConverter converter;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Value("${reservation.events.reservation-confirmed-events}")
     private String topic;
@@ -37,8 +36,7 @@ public class ReservationConfirmedEventProducer {
                 reservation.getSeatsReserved()
         );
 
-        MessageEnvelope<ReservationEventPayload> event =
-                new MessageEnvelope<>(
+        MessageEnvelope<ReservationEventPayload> event = new MessageEnvelope<>(
                         UUID.randomUUID(),
                         "reservation.confirmed",
                         "CONFIRMED",
@@ -48,13 +46,11 @@ public class ReservationConfirmedEventProducer {
                         payload
                 );
 
-        String key = reservation.getId().toString();
-        String message = converter.convertToJson(event);
 
-        kafkaTemplate.send(topic, key, message)
+        kafkaTemplate.send(topic, payload.getReservationId().toString(), event)
                 .whenComplete((result, ex) -> {
                     if (ex == null) {
-                        System.out.println("Sent reservation.confirmed -> " + key);
+                        System.out.println("Sent reservation.confirmed -> " + payload.getReservationId().toString());
                     } else {
                         System.err.println("Failed to send reservation.confirmed: " + ex.getMessage());
                     }
