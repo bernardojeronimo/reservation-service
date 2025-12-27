@@ -5,7 +5,9 @@ import lombok.Setter;
 import pt.ulusofona.cd.model.ReservationStatus;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Getter
@@ -19,7 +21,8 @@ public class ReservationResponse {
     private String customerEmail;
     private int seatsReserved;
     private ReservationStatus status;
-    private LocalDateTime scheduledAt;
+    private LocalTime timeReserved;
+    private LocalDate dateReserved;
     private Instant createdAt;
     private Instant updatedAt;
 }

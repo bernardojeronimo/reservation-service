@@ -13,7 +13,7 @@ public interface RestaurantCapacityClient {
 
     @PostMapping("/api/v1/restaurant/{id}/availability/release")
     void releaseSeats(
-            @PathVariable String id,
+            @PathVariable("id") String id,
             @RequestBody ReleaseSeatsRequest request
     );
 }

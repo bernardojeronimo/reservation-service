@@ -40,34 +40,16 @@ public class ReservationService {
 
     @Transactional
     public Reservation createReservation(ReservationRequest request) {
-        List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
-                request.getRestaurantId().toString(),
-                request.getScheduledAt().toLocalDate().toString(),
-                request.getSeatsReserved()
-        );
 
-        for (AvailabilitySlotDTO slot : slots) {
-            if (slot.getId().equals(request.getAvailabilitySlotId())) {
-                throw new IllegalArgumentException(
-                        "Availability slot does not belong to restaurant: " + request.getRestaurantId()
-                );
-            }
-            if (slot.getSeatsAvailable() < request.getSeatsReserved()) {
-                throw new ConflictException("Not enough seats available for this slot");
-            }
+        AvailabilitySlotDTO targetSlot = findSlotOrThrow(request);
+
+        if (targetSlot.getSeatsAvailable() < request.getSeatsReserved()) {
+            throw new ConflictException("Not enough seats available for this slot");
         }
+
         Reservation reservation = ReservationMapper.toEntity(request);
         reservation.setStatus(ReservationStatus.PENDING);
-
-        Reservation result = reservationRepository.save(reservation);
-
-        // reservation.created
-        reservationCreatedEventProducer.sendReservationCreatedEvent(
-                result,
-                result.getId().toString() // correlation id
-        );
-
-        return result;
+        return reservationRepository.save(reservation);
     }
 
     public Reservation getReservationById(UUID id) {
@@ -91,7 +73,7 @@ public class ReservationService {
 
         List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
                 request.getRestaurantId().toString(),
-                request.getScheduledAt().toLocalDate().toString(),
+                request.getDateReserved().toString(),
                 request.getSeatsReserved()
         );
 
@@ -111,7 +93,8 @@ public class ReservationService {
         reservation.setCustomerName(request.getCustomerName());
         reservation.setCustomerEmail(request.getCustomerEmail());
         reservation.setSeatsReserved(request.getSeatsReserved());
-        reservation.setScheduledAt(request.getScheduledAt());
+        reservation.setDateReserved(request.getDateReserved());
+        reservation.setTimeReserved(request.getTimeReserved());
 
         return reservationRepository.save(reservation);
     }
@@ -141,7 +124,7 @@ public class ReservationService {
 
         List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
                 reservation.getAvailabilitySlotId().toString(),
-                reservation.getScheduledAt().toLocalDate().toString(),
+                reservation.getDateReserved().toString(),
                 reservation.getSeatsReserved()
         );
 
@@ -157,7 +140,7 @@ public class ReservationService {
         }
 
         restaurantCapacityClient.releaseSeats(reservation.getRestaurantId().toString(),
-                new ReleaseSeatsRequest(reservation.getScheduledAt().toLocalDate(), reservation.getScheduledAt().toLocalTime(),reservation.getSeatsReserved())
+                new ReleaseSeatsRequest(reservation.getDateReserved(), reservation.getTimeReserved(),reservation.getSeatsReserved())
         );
 
         //  reservation.confirmed
@@ -191,7 +174,7 @@ public class ReservationService {
             try {
                 restaurantCapacityClient.releaseSeats(
                         reservation.getRestaurantId().toString(),
-                        new ReleaseSeatsRequest(reservation.getScheduledAt().toLocalDate(), reservation.getScheduledAt().toLocalTime(), reservation.getSeatsReserved())
+                        new ReleaseSeatsRequest(reservation.getDateReserved(), reservation.getTimeReserved(), reservation.getSeatsReserved())
                 );
             } catch (Exception e) {
                 throw new ConflictException("Failed to release seats in Restaurant Service");
@@ -208,5 +191,22 @@ public class ReservationService {
         );
 
         return reservationRepository.save(reservation);
+    }
+
+    private AvailabilitySlotDTO findSlotOrThrow(ReservationRequest request) {
+        List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
+                request.getRestaurantId().toString(),
+                request.getDateReserved().toString(),
+                request.getSeatsReserved()
+        );
+        for (AvailabilitySlotDTO slot : slots) {
+            if (slot.getId().equals(request.getAvailabilitySlotId())) {
+                return slot;
+            }
+        }
+        throw new IllegalArgumentException(
+                "The availability slot " + request.getAvailabilitySlotId() +
+                        " does not belong to restaurant " + request.getRestaurantId()
+        );
     }
 }

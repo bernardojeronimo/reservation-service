@@ -14,6 +14,8 @@ public class ReservationMapper {
         r.setCustomerName(dto.getCustomerName());
         r.setCustomerEmail(dto.getCustomerEmail());
         r.setSeatsReserved(dto.getSeatsReserved());
+        r.setDateReserved(dto.getDateReserved());
+        r.setTimeReserved(dto.getTimeReserved());
         r.setStatus(ReservationStatus.PENDING);
         return r;
     }
@@ -26,6 +28,8 @@ public class ReservationMapper {
         resp.setCustomerName(r.getCustomerName());
         resp.setCustomerEmail(r.getCustomerEmail());
         resp.setSeatsReserved(r.getSeatsReserved());
+        resp.setDateReserved(r.getDateReserved());
+        resp.setTimeReserved(r.getTimeReserved());
         resp.setStatus(r.getStatus());
         resp.setCreatedAt(r.getCreatedAt());
         resp.setUpdatedAt(r.getUpdatedAt());

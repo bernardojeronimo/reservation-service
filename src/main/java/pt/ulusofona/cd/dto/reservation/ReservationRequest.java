@@ -5,7 +5,9 @@ import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Getter
@@ -27,7 +29,10 @@ public class ReservationRequest {
     private String customerEmail;
 
     @NotNull
-    private LocalDateTime scheduledAt;
+    private LocalTime timeReserved;
+
+    @NotNull
+    private LocalDate dateReserved;
 
     @Min(1)
     private int seatsReserved;

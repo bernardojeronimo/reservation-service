@@ -47,7 +47,7 @@ public class ReservationController {
 
     @PostMapping("/reservations/{id}/confirm")
     public ResponseEntity<ReservationResponse> confirm(@PathVariable UUID id) {
-        Reservation reservation = reservationService.getReservationById(id);
+        Reservation reservation = reservationService.confirmReservation(id);
         return ResponseEntity.ok(ReservationMapper.toResponse(reservation));
     }
 

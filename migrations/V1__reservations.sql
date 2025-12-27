@@ -5,9 +5,9 @@ CREATE TABLE IF NOT EXISTS reservation (
     customer_name VARCHAR(255) NOT NULL,
     customer_email VARCHAR(255) NOT NULL,
     seats_reserved INT NOT NULL CHECK (seats_reserved > 0),
-    status VARCHAR(16) NOT NULL
-        CHECK (status IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
-    scheduled_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    date_reserved DATE NOT NULL,
+    time_reserved TIME NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ
 );
