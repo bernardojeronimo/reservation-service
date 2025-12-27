@@ -8,7 +8,6 @@ import pt.ulusofona.cd.client.RestaurantCapacityClient;
 import pt.ulusofona.cd.dto.comms.AvailabilitySlotDTO;
 import pt.ulusofona.cd.dto.comms.ReleaseSeatsRequest;
 import pt.ulusofona.cd.dto.reservation.ReservationRequest;
-import pt.ulusofona.cd.dto.reservation.ReservationResponse;
 import pt.ulusofona.cd.events.ReservationCancelledEventProducer;
 import pt.ulusofona.cd.events.ReservationConfirmedEventProducer;
 import pt.ulusofona.cd.events.ReservationCreatedEventProducer;
@@ -20,7 +19,6 @@ import pt.ulusofona.cd.model.ReservationStatus;
 import pt.ulusofona.cd.repository.ReservationRepository;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,15 +39,22 @@ public class ReservationService {
     @Transactional
     public Reservation createReservation(ReservationRequest request) {
 
-        AvailabilitySlotDTO targetSlot = findSlotOrThrow(request);
-
-        if (targetSlot.getSeatsAvailable() < request.getSeatsReserved()) {
-            throw new ConflictException("Not enough seats available for this slot");
-        }
-
+        validateSlot(
+                request.getRestaurantId(),
+                request.getAvailabilitySlotId(),
+                request.getDateReserved(),
+                request.getSeatsReserved()
+        );
         Reservation reservation = ReservationMapper.toEntity(request);
         reservation.setStatus(ReservationStatus.PENDING);
-        return reservationRepository.save(reservation);
+
+        Reservation savedReservation = reservationRepository.save(reservation);
+
+        reservationCreatedEventProducer.sendReservationCreatedEvent(
+                savedReservation,
+                savedReservation.getId().toString() // correlation id
+        );
+        return savedReservation;
     }
 
     public Reservation getReservationById(UUID id) {
@@ -71,22 +76,12 @@ public class ReservationService {
             throw new IllegalArgumentException("Only PENDING reservations can be updated");
         }
 
-        List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
-                request.getRestaurantId().toString(),
-                request.getDateReserved().toString(),
+        validateSlot(
+                request.getRestaurantId(),
+                request.getAvailabilitySlotId(),
+                request.getDateReserved(),
                 request.getSeatsReserved()
         );
-
-        for (AvailabilitySlotDTO slot : slots) {
-            if (slot.getId().equals(request.getAvailabilitySlotId())) {
-                throw new IllegalArgumentException(
-                        "Availability slot does not belong to restaurant: " + request.getRestaurantId()
-                );
-            }
-            if (slot.getSeatsAvailable() < request.getSeatsReserved()) {
-                throw new ConflictException("Not enough seats available for this slot");
-            }
-        }
 
         reservation.setRestaurantId(request.getRestaurantId());
         reservation.setAvailabilitySlotId(request.getAvailabilitySlotId());
@@ -121,38 +116,28 @@ public class ReservationService {
         if (reservation.getStatus() != ReservationStatus.PENDING) {
             throw new IllegalArgumentException("Only PENDING reservations can be confirmed");
         }
-
-        List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
-                reservation.getAvailabilitySlotId().toString(),
-                reservation.getDateReserved().toString(),
+        validateSlot(
+                reservation.getRestaurantId(),
+                reservation.getAvailabilitySlotId(),
+                reservation.getDateReserved(),
                 reservation.getSeatsReserved()
         );
 
-        for (AvailabilitySlotDTO slot : slots){
-            if (slot.getId().equals(reservation.getAvailabilitySlotId())) {
-                throw new IllegalArgumentException(
-                        "Availability slot does not belong to restaurant: " + reservation.getRestaurantId()
-                );
-            }
-            if (slot.getSeatsAvailable() < reservation.getSeatsReserved()) {
-                throw new ConflictException("Slot became unavailable before confirmation");
-            }
-        }
-
-        restaurantCapacityClient.releaseSeats(reservation.getRestaurantId().toString(),
+        restaurantCapacityClient.occupySeats(reservation.getRestaurantId().toString(),
                 new ReleaseSeatsRequest(reservation.getDateReserved(), reservation.getTimeReserved(),reservation.getSeatsReserved())
         );
 
+        Reservation savedReservation = reservationRepository.save(reservation);
+        reservation.setStatus(ReservationStatus.CONFIRMED);
+
         //  reservation.confirmed
         reservationConfirmedEventProducer.sendReservationConfirmedEvent(
-                reservation,
-                reservation.getId().toString(), // correlation id
+                savedReservation,
+                savedReservation.getId().toString(), // correlation id
                 id.toString() // causation id
         );
 
-        reservation.setStatus(ReservationStatus.CONFIRMED);
-
-        return reservationRepository.save(reservation);
+        return savedReservation;
     }
 
     @Transactional
@@ -163,11 +148,6 @@ public class ReservationService {
 
         if (reservation.getStatus() == ReservationStatus.CANCELLED) {
             throw new IllegalArgumentException("Reservation already cancelled");
-        }
-
-        if (reservation.getStatus() != ReservationStatus.PENDING
-                && reservation.getStatus() != ReservationStatus.CONFIRMED) {
-            throw new IllegalArgumentException("Only PENDING or CONFIRMED reservations can be cancelled");
         }
 
         if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
@@ -183,30 +163,40 @@ public class ReservationService {
 
         reservation.setStatus(ReservationStatus.CANCELLED);
 
+        Reservation savedReservation = reservationRepository.save(reservation);
+
         // reservation.cancelled
         reservationCancelledEventProducer.sendReservationCancelledEvent(
-                reservation,
-                reservation.getId().toString(), // correlation id
+                savedReservation,
+                savedReservation.getId().toString(), // correlation id
                 id.toString() // causation id
         );
 
-        return reservationRepository.save(reservation);
+        return savedReservation;
     }
 
-    private AvailabilitySlotDTO findSlotOrThrow(ReservationRequest request) {
+    private void validateSlot(UUID restaurantId, UUID availabilitySlotId, LocalDate dateReserved, int seatsReserved) {
         List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
-                request.getRestaurantId().toString(),
-                request.getDateReserved().toString(),
-                request.getSeatsReserved()
+                restaurantId.toString(),
+                dateReserved.toString(),
+                seatsReserved
         );
+
+        boolean slotFound = false;
         for (AvailabilitySlotDTO slot : slots) {
-            if (slot.getId().equals(request.getAvailabilitySlotId())) {
-                return slot;
+            if (slot.getId().equals(availabilitySlotId)) {
+                slotFound = true;
+                if (slot.getSeatsAvailable() < seatsReserved) {
+                    throw new ConflictException("Not enough seats available for this slot");
+                }
+                break;
             }
         }
-        throw new IllegalArgumentException(
-                "The availability slot " + request.getAvailabilitySlotId() +
-                        " does not belong to restaurant " + request.getRestaurantId()
-        );
+        if (!slotFound) {
+            throw new IllegalArgumentException(
+                    "The availability slot " + availabilitySlotId +
+                            " does not belong to restaurant " + restaurantId.toString()
+            );
+        }
     }
 }

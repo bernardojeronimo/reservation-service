@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/reservation")
+@RequestMapping("/api/v1/reservations")
 @RequiredArgsConstructor
 public class ReservationController {
 
@@ -45,13 +45,13 @@ public class ReservationController {
         return ResponseEntity.ok(responseList);
     }
 
-    @PostMapping("/reservations/{id}/confirm")
+    @PostMapping("{id}/confirm")
     public ResponseEntity<ReservationResponse> confirm(@PathVariable UUID id) {
         Reservation reservation = reservationService.confirmReservation(id);
         return ResponseEntity.ok(ReservationMapper.toResponse(reservation));
     }
 
-    @PostMapping("/reservations/{id}/cancel")
+    @PostMapping("{id}/cancel")
     public ResponseEntity<ReservationResponse> cancel(@PathVariable UUID id) {
         Reservation canceled = reservationService.cancelReservation(id);
         return ResponseEntity.ok(ReservationMapper.toResponse(canceled));

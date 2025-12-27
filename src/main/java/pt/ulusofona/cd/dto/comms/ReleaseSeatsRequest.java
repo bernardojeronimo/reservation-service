@@ -12,7 +12,6 @@ import java.time.LocalTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-
 public class ReleaseSeatsRequest {
 
     @NotNull(message = "Date required")
