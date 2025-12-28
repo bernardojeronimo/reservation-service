@@ -10,7 +10,7 @@ import java.util.List;
 
 @FeignClient(name = "restaurant-availability-client", url = "http://restaurant-service:8080")
 public interface RestaurantAvailabilityClient {
-    @GetMapping("/api/v1/restaurant/{id}/availability")
+    @GetMapping("/api/v1/restaurants/{id}/availability")
     List<AvailabilitySlotDTO> getAvailability(
             @PathVariable("id") String  id,
             @RequestParam String date,

@@ -11,6 +11,7 @@ import pt.ulusofona.cd.dto.reservation.ReservationRequest;
 import pt.ulusofona.cd.events.ReservationCancelledEventProducer;
 import pt.ulusofona.cd.events.ReservationConfirmedEventProducer;
 import pt.ulusofona.cd.events.ReservationCreatedEventProducer;
+import pt.ulusofona.cd.exception.ConflictException;
 import pt.ulusofona.cd.exception.InvalidDataException;
 import pt.ulusofona.cd.exception.NotFoundException;
 import pt.ulusofona.cd.mapper.ReservationMapper;
@@ -19,6 +20,7 @@ import pt.ulusofona.cd.model.ReservationStatus;
 import pt.ulusofona.cd.repository.ReservationRepository;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,6 +45,7 @@ public class ReservationService {
                 request.getRestaurantId(),
                 request.getAvailabilitySlotId(),
                 request.getDateReserved(),
+                request.getTimeReserved(),
                 request.getSeatsReserved()
         );
         Reservation reservation = ReservationMapper.toEntity(request);
@@ -80,6 +83,7 @@ public class ReservationService {
                 request.getRestaurantId(),
                 request.getAvailabilitySlotId(),
                 request.getDateReserved(),
+                request.getTimeReserved(),
                 request.getSeatsReserved()
         );
 
@@ -120,6 +124,7 @@ public class ReservationService {
                 reservation.getRestaurantId(),
                 reservation.getAvailabilitySlotId(),
                 reservation.getDateReserved(),
+                reservation.getTimeReserved(),
                 reservation.getSeatsReserved()
         );
 
@@ -175,7 +180,7 @@ public class ReservationService {
         return savedReservation;
     }
 
-    private void validateSlot(UUID restaurantId, UUID availabilitySlotId, LocalDate dateReserved, int seatsReserved) {
+    private void validateSlot(UUID restaurantId, UUID availabilitySlotId, LocalDate dateReserved, LocalTime timeReserved, int seatsReserved) {
         List<AvailabilitySlotDTO> slots = restaurantAvailabilityClient.getAvailability(
                 restaurantId.toString(),
                 dateReserved.toString(),
@@ -183,11 +188,24 @@ public class ReservationService {
         );
 
         boolean slotFound = false;
+
+        if (slots.isEmpty()) {
+            throw new ConflictException("No availability slots found for the given restaurant, date, and seats requested");
+        }
+
         for (AvailabilitySlotDTO slot : slots) {
             if (slot.getId().equals(availabilitySlotId)) {
+
                 slotFound = true;
-                if (slot.getSeatsAvailable() < seatsReserved) {
-                    throw new InvalidDataException("Not enough seats available for this slot");
+
+                boolean isTooEarly = timeReserved.isBefore(slot.getStartTime());
+                boolean isTooLate = !timeReserved.isBefore(slot.getEndTime());
+
+                if (isTooEarly || isTooLate) {
+                    throw new IllegalArgumentException(
+                            "Invalid time. The slot is available from " + slot.getStartTime() +
+                                    " to " + slot.getEndTime() + ", but requested " + timeReserved
+                    );
                 }
                 break;
             }
@@ -195,8 +213,10 @@ public class ReservationService {
         if (!slotFound) {
             throw new IllegalArgumentException(
                     "The availability slot " + availabilitySlotId +
-                            " does not belong to restaurant " + restaurantId.toString()
+                            " does not belong to restaurant " + restaurantId.toString() +
+                            " or is not valid for date " + dateReserved
             );
         }
     }
+
 }
