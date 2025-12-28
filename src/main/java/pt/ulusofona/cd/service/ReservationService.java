@@ -11,7 +11,7 @@ import pt.ulusofona.cd.dto.reservation.ReservationRequest;
 import pt.ulusofona.cd.events.ReservationCancelledEventProducer;
 import pt.ulusofona.cd.events.ReservationConfirmedEventProducer;
 import pt.ulusofona.cd.events.ReservationCreatedEventProducer;
-import pt.ulusofona.cd.exception.ConflictException;
+import pt.ulusofona.cd.exception.InvalidDataException;
 import pt.ulusofona.cd.exception.NotFoundException;
 import pt.ulusofona.cd.mapper.ReservationMapper;
 import pt.ulusofona.cd.model.Reservation;
@@ -127,8 +127,8 @@ public class ReservationService {
                 new ReleaseSeatsRequest(reservation.getDateReserved(), reservation.getTimeReserved(),reservation.getSeatsReserved())
         );
 
-        Reservation savedReservation = reservationRepository.save(reservation);
         reservation.setStatus(ReservationStatus.CONFIRMED);
+        Reservation savedReservation = reservationRepository.save(reservation);
 
         //  reservation.confirmed
         reservationConfirmedEventProducer.sendReservationConfirmedEvent(
@@ -157,7 +157,7 @@ public class ReservationService {
                         new ReleaseSeatsRequest(reservation.getDateReserved(), reservation.getTimeReserved(), reservation.getSeatsReserved())
                 );
             } catch (Exception e) {
-                throw new ConflictException("Failed to release seats in Restaurant Service");
+                throw new InvalidDataException("Failed to release seats in Restaurant Service");
             }
         }
 
@@ -187,7 +187,7 @@ public class ReservationService {
             if (slot.getId().equals(availabilitySlotId)) {
                 slotFound = true;
                 if (slot.getSeatsAvailable() < seatsReserved) {
-                    throw new ConflictException("Not enough seats available for this slot");
+                    throw new InvalidDataException("Not enough seats available for this slot");
                 }
                 break;
             }
