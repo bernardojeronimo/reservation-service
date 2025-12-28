@@ -39,7 +39,6 @@ services:
     env_file: ".env"
     ports:
       - "8081:8081"
-      - "9090:9090"
     volumes:
       - ./src:/app/src
       - ~/.m2:/root/.m2
