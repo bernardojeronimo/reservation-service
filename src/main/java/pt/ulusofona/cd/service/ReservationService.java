@@ -155,6 +155,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Reservation already cancelled");
         }
 
+
         if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
             try {
                 restaurantCapacityClient.releaseSeats(

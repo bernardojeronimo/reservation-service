@@ -16,8 +16,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReservationCreatedEventProducer {
 
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final MessageEnvelopeConverter converter;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Value("${reservation.events.reservation-created-events}")
     private String topic;
@@ -44,13 +43,10 @@ public class ReservationCreatedEventProducer {
                         payload
                 );
 
-        String key = reservation.getId().toString();
-        String message = converter.convertToJson(event);
-
-        kafkaTemplate.send(topic, key, message)
+        kafkaTemplate.send(topic, payload.getReservationId().toString(), event)
                 .whenComplete((result, ex) -> {
                     if (ex == null) {
-                        System.out.println("Sent reservation.created -> " + key);
+                        System.out.println("Sent reservation.created -> " + payload.getReservationId().toString());
                     } else {
                         System.err.println("Failed to send reservation.created: " + ex.getMessage());
                     }
