@@ -39,9 +39,9 @@ spring:
 
 reservation:
   events:
-    reservation-created-events: reservation-created-events
-    reservation-confirmed-events: reservation-confirmed-events
-    reservation-cancelled-events: reservation-cancelled-events
+    reservation-created-events: reservation.created
+    reservation-confirmed-events: reservation.confirmed
+    reservation-cancelled-events: reservation.cancelled
 
 feign:
   client:
