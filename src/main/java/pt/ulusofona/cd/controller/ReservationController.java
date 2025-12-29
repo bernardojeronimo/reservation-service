@@ -37,7 +37,7 @@ public class ReservationController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ReservationResponse>> listByRestaurant() {
+    public ResponseEntity<List<ReservationResponse>> getAll() {
         List<Reservation> reservations = reservationService.getAllReservations();
         List<ReservationResponse> responseList = reservations.stream()
                 .map(ReservationMapper::toResponse)

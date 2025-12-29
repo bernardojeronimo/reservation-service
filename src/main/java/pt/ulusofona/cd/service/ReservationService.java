@@ -24,6 +24,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
+
 @Service
 @RequiredArgsConstructor
 public class ReservationService {
@@ -116,6 +117,10 @@ public class ReservationService {
 
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Reservation not found with id: " + id));
+
+        if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
+            throw new IllegalArgumentException("Reservation already confirmed");
+        }
 
         if (reservation.getStatus() != ReservationStatus.PENDING) {
             throw new IllegalArgumentException("Only PENDING reservations can be confirmed");

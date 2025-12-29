@@ -31,7 +31,7 @@ spring:
 
     listener:
       missing-topics-fatal: false
-      ack-mode: MANUAL_IMMEDIATE
+      ack-mode: RECORD
 
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
