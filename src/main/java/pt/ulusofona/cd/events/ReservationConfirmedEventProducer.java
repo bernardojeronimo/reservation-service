@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import pt.ulusofona.cd.dto.comms.MessageEnvelope;
 import pt.ulusofona.cd.dto.comms.ReservationEventPayload;
 import pt.ulusofona.cd.model.Reservation;
-import pt.ulusofona.cd.util.MessageEnvelopeConverter;
 
 import java.time.Instant;
 import java.util.UUID;
